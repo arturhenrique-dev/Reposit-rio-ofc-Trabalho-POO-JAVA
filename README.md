@@ -1,309 +1,147 @@
-# CASHPLAN
+## Explicação das Classes e Interfaces
 
-Aplicação de consola desenvolvida em **Java** no âmbito da disciplina de Programação Orientada a Objetos (POO). O CASHPLAN permite cadastrar utilizadores, autenticá-los e registar lançamentos financeiros, gerando um relatório com o total movimentado.
+Esta secção descreve a camada de autenticação e a coordenação da aplicação no terminal: a interface `Autenticavel`, os utilizadores (`Usuario` e `Administrador`) e a classe `Sistema`, que controla os menus e o fluxo do programa.
 
-> **Repositório:** `git@github.com:arturhenrique-dev/Reposit-rio-ofc-Trabalho-POO-JAVA.git`
+### Visão rápida
 
----
+| Classe | Tipo | Responsabilidade |
+|--------|------|------------------|
+| `Autenticavel` | Interface | Contrato de autenticação por senha |
+| `Usuario` | Classe | Utilizador do CASHPLAN, com a sua conta de planeamento |
+| `Administrador` | Classe (estende `Usuario`) | Utilizador com código de acesso e permissões administrativas |
+| `Sistema` | Classe | Menus, login, cadastro e ligação entre o utilizador, a conta e os relatórios |
 
-## Índice
-
-1. [Visão geral](#visão-geral)
-2. [Conceitos de POO aplicados](#conceitos-de-poo-aplicados)
-3. [Arquitetura e diagrama de classes](#arquitetura-e-diagrama-de-classes)
-4. [Descrição das classes e interfaces](#descrição-das-classes-e-interfaces)
-5. [Fluxo de execução](#fluxo-de-execução)
-6. [Como compilar e executar](#como-compilar-e-executar)
-7. [Exemplo de utilização](#exemplo-de-utilização)
-8. [Regras de negócio e validações](#regras-de-negócio-e-validações)
-9. [Estado atual e limitações conhecidas](#estado-atual-e-limitações-conhecidas)
-10. [Registo de correções e melhorias](#registo-de-correções-e-melhorias)
-11. [Checklist de revisão](#checklist-de-revisão)
-12. [Autor](#autor)
-
----
-
-## Visão geral
-
-| Item | Detalhe |
-|------|---------|
-| Linguagem | Java |
-| Tipo | Aplicação de consola (terminal) |
-| Entrada de dados | `Scanner` (`System.in`) |
-| Persistência | Em memória (os dados perdem-se ao encerrar o programa) |
-| Paradigma | Programação Orientada a Objetos |
-
-### Funcionalidades
-
-- Cadastro de utilizadores (com bloqueio de e-mail duplicado)
-- Login com e-mail e senha
-- Registo de lançamentos financeiros (descrição e valor)
-- Relatório de lançamentos com data, descrição, valor e total
-- Logout
-
----
-
-## Conceitos de POO aplicados
-
-| Conceito | Onde aparece |
-|----------|--------------|
-| **Encapsulamento** | Atributos `private` em `Usuario` e `Administrador`, acedidos por getters |
-| **Herança** | `Administrador` estende `Usuario` |
-| **Interface** | `Autenticavel`, implementada por `Usuario` e `Administrador` |
-| **Sobrescrita de métodos** | `Administrador.autenticar(String)` sobrescreve `Usuario.autenticar(String)` |
-| **Polimorfismo** | Um `Administrador` pode ser tratado como `Usuario` / `Autenticavel` |
-| **Coleções** | `List<Usuario>` em `Sistema` e `List<Lancamento>` (`ArrayList`) em `Usuario` |
-| **Tratamento de exceções** | `NumberFormatException` na leitura de opções e valores numéricos |
-
----
-
-## Arquitetura e diagrama de classes
+### Diagrama (autenticação e sistema)
 
 ```
-            +-----------------------+
-            |  <<interface>>        |
-            |  Autenticavel         |
-            |-----------------------|
-            | + autenticar(senha)   |
-            +-----------^-----------+
-                        |
-                        | implements
-            +-----------+-----------+
-            |        Usuario        |
-            |-----------------------|
-            | - nome                |
-            | - email               |
-            | - senha               |
-            | - lancamentos : List  |
-            |-----------------------|
-            | + autenticar(senha)   |
-            | + getNome()           |
-            | + getEmail()          |
-            | + getLancamentos()    |
-            | + adicionarLancamento |
-            +-----------^-----------+
-                        |
-                        | extends
-            +-----------+-----------+
-            |    Administrador      |
-            |-----------------------|
-            | - codigoAcesso        |
-            |-----------------------|
-            | + autenticar(senha)   |  (override)
-            | + getCodigoAcesso()   |
-            +-----------------------+
+        +---------------------------+
+        |  <<interface>>            |
+        |  Autenticavel             |
+        |---------------------------|
+        | + autenticar(senha)       |
+        +-------------^-------------+
+                      | implements
+        +-------------+-------------+
+        |          Usuario          |
+        |---------------------------|
+        | - nome, email, senha      |
+        | - conta : ContaPlanejamento
+        |---------------------------|
+        | + autenticar(senha)       |
+        | + getNome() getEmail()    |
+        | + getSenha() getConta()   |
+        +-------------^-------------+
+                      | extends
+        +-------------+-------------+
+        |       Administrador       |
+        |---------------------------|
+        | - codigoAcesso (final)    |
+        |---------------------------|
+        | + getCodigoAcesso()       |
+        +---------------------------+
 
-  +----------------------------------------+
-  |                Sistema                 |
-  |----------------------------------------|
-  | - usuarios : List<Usuario>             |
-  | - usuarioLogado : Usuario              |
-  | - scanner : Scanner                    |
-  |----------------------------------------|
-  | + iniciar()                            |
-  | - realizarLogin()                      |
-  | - cadastrarUsuario()                   |
-  | - exibirMenuUsuario()                  |
-  | - cadastrarLancamento()                |
-  | - gerarRelatorios()                    |
-  +----------------------------------------+
-        usa (1 .. *) Usuario  ->  possui (0 .. *) Lancamento
+   Sistema ---- gere (0..*) ----> Usuario
+   Sistema ---- guarda ---------> usuarioLogado : Usuario
+   Sistema ---- usa -------------> ContaPlanejamento, RelatorioFinanceiro
 ```
 
 ---
-
-## Descrição das classes e interfaces
 
 ### `Autenticavel` (Interface)
 
-Define o contrato de autenticação da aplicação.
-
-```java
-boolean autenticar(String senha);
-```
-
-Qualquer classe que implemente a interface deve fornecer a lógica de validação de senha.
+Define o contrato de autenticação da aplicação. Declara o método `boolean autenticar(String senha)`, que estabelece a validação de senha para as classes que a implementam.
 
 ### `Usuario` (Classe)
 
-Representa o utilizador do CASHPLAN e implementa `Autenticavel`.
+Representa o utilizador do CASHPLAN e implementa a interface `Autenticavel`.
 
-- **Atributos privados:** `nome`, `email`, `senha`, `lancamentos` (`List<Lancamento>`, inicializada como `ArrayList`).
-- **`autenticar(String senha)`:** compara de forma segura a senha recebida com a armazenada.
-- **`getNome()`, `getEmail()`, `getLancamentos()`:** acesso de leitura aos dados.
-- **`adicionarLancamento(Lancamento lancamento)`:** regista um novo lançamento apenas se o objeto não for nulo.
+- **Atributos privados:** `nome`, `email`, `senha` e `conta` (uma `ContaPlanejamento`, que guarda os lançamentos financeiros do utilizador).
+- **Construtor:** `Usuario(nome, email, senha, limiteOrcamento, saldoInicial)`. Valida e guarda os dados através de setters privados e cria a `ContaPlanejamento` do utilizador (composição: a conta pertence ao utilizador).
+- **`autenticar(String senha)`:** devolve `false` se a senha recebida ou a armazenada for nula; caso contrário compara-as com `Objects.equals`, que evita `NullPointerException`.
+- **Getters:** `getNome()`, `getEmail()`, `getSenha()` e `getConta()`.
+- **Validações (setters privados):** `nome`, `email` e `senha` são obrigatórios; nome e e-mail são guardados sem espaços nas pontas, e a senha é guardada tal como foi digitada. Os valores inválidos lançam `IllegalArgumentException`.
+- **Lançamentos:** são registados e consultados através da conta, por exemplo `getConta().registrarLancamento(lancamento)`.
 
 ### `Administrador` (Classe)
 
-Estende `Usuario` e implementa `Autenticavel`.
+Estende `Usuario` e, por herança, também é `Autenticavel`.
 
-- **Atributo privado:** `codigoAcesso`, exposto por `getCodigoAcesso()`.
-- **Construtor:** inicializa os dados herdados com `super(nome, email, senha)`.
-- **`autenticar(String senha)` (sobrescrito):** verifica primeiro se o parâmetro não é nulo e só depois delega a validação para `super.autenticar(senha)`.
-
-### `Lancamento` (Classe)
-
-Representa um lançamento financeiro. Pela utilização no `Sistema`, guarda **data**, **descrição** e **valor**.
-
-> **A confirmar:** a descrição detalhada desta classe (atributos, construtores, validações) deve ser completada a partir do código-fonte.
+- **Atributo privado:** `codigoAcesso` (`final`), exposto por `getCodigoAcesso()`.
+- **Construtor:** `Administrador(nome, email, senha, limiteOrcamento, saldoInicial, codigoAcesso)`. Inicializa os dados herdados com `super(nome, email, senha, limiteOrcamento, saldoInicial)` e valida o código de acesso, que é obrigatório e guardado sem espaços nas pontas (`IllegalArgumentException` se for nulo ou vazio).
+- **Autenticação:** herda `autenticar(String senha)` de `Usuario`. O código de acesso é pedido e conferido pelo `Sistema` durante o login.
 
 ### `Sistema` (Classe)
 
 Coordena a execução interativa no terminal.
 
-- **Estado interno:** `List<Usuario> usuarios`, `Usuario usuarioLogado` e `Scanner`.
-- **`iniciar()`:** apresenta o menu principal (login, cadastrar utilizador, sair). Entradas não numéricas são tratadas com `NumberFormatException`.
-- **`realizarLogin()`:** pede e-mail e senha; percorre os utilizadores comparando o e-mail (ignorando maiúsculas/minúsculas) e chamando `autenticar`.
-- **`cadastrarUsuario()`:** recolhe nome, e-mail e senha; impede e-mail duplicado e adiciona um novo `Usuario` à lista.
-- **`exibirMenuUsuario()`:** menu do utilizador autenticado (cadastrar lançamento, gerar relatórios, logout). O logout limpa `usuarioLogado`.
-- **`cadastrarLancamento()`:** lê descrição e valor (aceita vírgula ou ponto como separador decimal), cria um `Lancamento` e associa-o ao utilizador com sessão iniciada.
-- **`gerarRelatorios()`:** percorre os lançamentos do utilizador autenticado, mostra data, descrição e valor (duas casas decimais) e o somatório total; informa quando não há lançamentos.
+- **Constante:** `LIMITE_PADRAO = 4000.0`, o limite de orçamento atribuído a cada utilizador novo.
+- **Estado interno:** `List<Usuario> usuarios` (`ArrayList`), `usuarioLogado` (o utilizador com sessão iniciada, ou `null`) e um `Scanner` para a leitura do teclado.
+- **Construtor:** inicializa a lista e adiciona um `Administrador` padrão, para que exista sempre um acesso administrativo.
+
+**Menu principal e acesso**
+
+| Método | O que faz |
+|--------|-----------|
+| `iniciar()` | Mostra o menu principal (1 login, 2 cadastrar utilizador, 0 sair) em ciclo. Entradas não numéricas são tratadas com `NumberFormatException`. Fecha o `Scanner` ao sair |
+| `realizarLogin()` | Pede e-mail e senha e percorre os utilizadores comparando o e-mail (ignorando maiúsculas/minúsculas) e chamando `autenticar`. Se o utilizador for `Administrador`, pede ainda o código de acesso. Em falha, mostra uma mensagem genérica |
+| `cadastrarUsuario()` | Pede nome e e-mail, impede e-mail duplicado, pede a senha e o saldo inicial (aceita vírgula ou ponto) e cria um `Usuario` com o `LIMITE_PADRAO`. Erros de validação são mostrados ao utilizador |
+
+**Menus do utilizador autenticado**
+
+| Método | O que faz |
+|--------|-----------|
+| `exibirMenuUsuario()` | Escolhe o menu conforme o tipo do utilizador (`instanceof Administrador`) |
+| `exibirMenuUsuarioComum()` | 1 cadastrar lançamento, 2 listar, 3 confirmar, 4 cancelar, 5 excluir, 6 gerar relatórios, 0 logout |
+| `exibirMenuAdministrador()` | As mesmas opções do menu comum, mais 7 listar utilizadores e 8 excluir utilizador |
+
+O logout coloca `usuarioLogado` a `null`.
+
+**Operações administrativas** (verificam se o utilizador é `Administrador` e, caso contrário, mostram "Acesso restrito a administradores")
+
+- `listarUsuariosCadastrados()`: mostra nome, e-mail e tipo (Administrador ou Usuário) de cada utilizador.
+- `excluirUsuario()`: remove o utilizador com o e-mail indicado; não permite excluir o administrador que está com sessão iniciada nem e-mails inexistentes.
+
+**Operações sobre lançamentos** (atuam sobre a conta do utilizador autenticado)
+
+| Método | O que faz |
+|--------|-----------|
+| `cadastrarLancamento()` | Pergunta o tipo (1 Despesa, 2 Receita), o nome, a descrição, o código e o valor (vírgula ou ponto). Para despesa pede categoria e taxa adicional; para receita pede origem e frequência. Cria a `Despesa` ou `Receita` e regista-a na conta |
+| `listarLancamentos()` | Mostra código, tipo, nome, descrição, valor base e status de cada lançamento, ou informa que não há nenhum |
+| `confirmarLancamento()` | Confirma o lançamento com o código indicado |
+| `cancelarLancamento()` | Cancela o lançamento através da conta |
+| `excluirLancamento()` | Exclui o lançamento através da conta, respeitando as regras de negócio |
+| `lerCodigo()` / `buscarLancamentoPorCodigo()` | Auxiliares: leem e validam o código e procuram o lançamento |
+
+**Relatórios**
+
+- `gerarRelatorios()`: cria um `RelatorioFinanceiro` com a conta do utilizador e oferece três opções: 1 relatório completo (resumo por status, gastos por dia da semana e balanço geral), 2 relatório mensal (pede mês e ano) e 3 relatório anual (pede o ano). Entradas inválidas e erros de validação são tratados e mostrados em mensagem.
+
+**Getters:** `getUsuarioLogado()`, `getUsuarios()` (devolve uma lista **não modificável**) e `getScanner()` (privado).
 
 ---
 
-## Fluxo de execução
+### Conceitos de POO nesta parte
 
-```
-Início
-  |
-  v
-Menu principal ---- 1. Login ----------> realizarLogin()
-  |                                          |
-  |                                  sucesso? --não--> volta ao menu
-  |                                          |sim
-  |                                          v
-  |                                  Menu do utilizador
-  |                                   1. Cadastrar lançamento
-  |                                   2. Gerar relatórios
-  |                                   3. Logout (usuarioLogado = null)
-  |
-  +--------- 2. Cadastrar utilizador --> cadastrarUsuario()
-  |
-  +--------- 3. Sair ------------------> encerra o programa
-```
+| Conceito | Onde aparece |
+|----------|--------------|
+| **Interface** | `Autenticavel`, implementada por `Usuario` |
+| **Herança** | `Administrador` estende `Usuario` |
+| **Polimorfismo** | Um `Administrador` é guardado e tratado como `Usuario` na `List<Usuario>`; o `Sistema` distingue-os com `instanceof` |
+| **Encapsulamento** | Atributos `private`, setters privados com validação e lista de utilizadores devolvida como não modificável |
+| **Composição** | Cada `Usuario` cria e é dono da sua `ContaPlanejamento` |
+| **Coleções** | `List<Usuario>` (`ArrayList`) no `Sistema` |
+| **Tratamento de exceções** | `NumberFormatException` nas leituras numéricas; `IllegalArgumentException` e `IllegalStateException` nas validações |
 
----
+### Pontos a rever (base para correções futuras)
 
-## Como compilar e executar
-
-**Requisitos:** JDK 8 ou superior (recomendado JDK 17+).
-
-```bash
-# Clonar o repositório
-git clone git@github.com:arturhenrique-dev/Reposit-rio-ofc-Trabalho-POO-JAVA.git
-cd Reposit-rio-ofc-Trabalho-POO-JAVA
-
-# Compilar (ajustar o caminho conforme a estrutura real do projeto)
-javac -d out src/*.java
-
-# Executar (substituir <ClassePrincipal> pela classe que contém o main)
-java -cp out <ClassePrincipal>
-```
-
-> **A confirmar:** caminho dos ficheiros-fonte e nome da classe com o método `main`.
-
-Também é possível abrir o projeto numa IDE (IntelliJ IDEA, Eclipse, NetBeans ou VS Code) e executar a classe principal.
-
----
-
-## Exemplo de utilização
-
-```
-===== CASHPLAN =====
-1 - Login
-2 - Cadastrar utilizador
-3 - Sair
-Opção: 2
-Nome: Maria
-E-mail: maria@email.com
-Senha: ****
-Utilizador cadastrado com sucesso!
-
-Opção: 1
-E-mail: maria@email.com
-Senha: ****
-Login efetuado!
-
-1 - Cadastrar lançamento
-2 - Gerar relatórios
-3 - Logout
-Opção: 1
-Descrição: Mercado
-Valor: 150,75
-Lançamento registado!
-
-Opção: 2
---- Relatório ---
-[data] Mercado ........ 150.75
-Total: 150.75
-```
-
-> Os textos acima são ilustrativos; ajustar às mensagens reais do programa.
-
----
-
-## Regras de negócio e validações
-
-| # | Regra | Local |
-|---|-------|-------|
-| RN01 | Não é permitido cadastrar dois utilizadores com o mesmo e-mail | `Sistema.cadastrarUsuario()` |
-| RN02 | A comparação de e-mail no login ignora maiúsculas/minúsculas | `Sistema.realizarLogin()` |
-| RN03 | Só se adiciona lançamento se o objeto não for nulo | `Usuario.adicionarLancamento()` |
-| RN04 | O valor do lançamento aceita `,` ou `.` como separador decimal | `Sistema.cadastrarLancamento()` |
-| RN05 | Opções de menu não numéricas não interrompem o programa | `Sistema.iniciar()` |
-| RN06 | Administrador rejeita senha nula antes de validar | `Administrador.autenticar()` |
-| RN07 | O relatório apresenta valores com 2 casas decimais e o total | `Sistema.gerarRelatorios()` |
-
----
-
-## Estado atual e limitações conhecidas
-
-Pontos identificados a partir da descrição do projeto, para servirem de ponto de partida em correções futuras:
-
-| ID | Ponto de atenção | Prioridade sugerida |
-|----|------------------|---------------------|
-| L01 | Os dados são guardados apenas em memória (sem ficheiro ou base de dados) | Média |
-| L02 | Confirmar se a senha é guardada em texto simples; o ideal é usar *hash* (ex.: SHA-256 com *salt* ou BCrypt) | Alta |
-| L03 | `Administrador.codigoAcesso` existe mas não parece ser validado em nenhum fluxo | Média |
-| L04 | O `Sistema` não indica onde um `Administrador` é criado/utilizado; cadastro cria apenas `Usuario` | Média |
-| L05 | Não há validação de formato de e-mail | Baixa |
-| L06 | Não há validação de valores negativos/zero em lançamentos, nem distinção entre receita e despesa | Média |
-| L07 | Não há opção para editar ou remover lançamentos | Baixa |
-| L08 | Relatório limitado a listagem + total (sem filtros por data, categoria ou saldo) | Baixa |
-| L09 | A classe `Sistema` concentra interface, leitura de dados e regras; pode ser dividida em camadas | Baixa |
-| L10 | Ausência de testes automatizados (JUnit) | Média |
-
----
-
-## Registo de correções e melhorias
-
-Usar esta tabela para documentar cada alteração futura (acrescentar uma linha por correção).
-
-| Data | ID | Descrição da alteração | Classe(s) afetada(s) | Responsável | Estado |
-|------|----|------------------------|----------------------|-------------|--------|
-| AAAA-MM-DD | L02 | *(exemplo)* Aplicar hash às senhas | `Usuario` | — | Pendente |
-| | | | | | |
-
-**Convenção de estados:** `Pendente` · `Em andamento` · `Concluído` · `Descartado`
-
----
-
-## Checklist de revisão
-
-Antes de cada entrega ou *commit* importante:
-
-- [ ] O projeto compila sem erros nem *warnings* relevantes
-- [ ] Todas as opções dos menus foram testadas (incluindo entradas inválidas e vazias)
-- [ ] Cadastro com e-mail duplicado é bloqueado
-- [ ] Login com senha errada e com e-mail inexistente falha corretamente
-- [ ] Valores com vírgula e com ponto são aceites no lançamento
-- [ ] Relatório sem lançamentos mostra a mensagem apropriada
-- [ ] Logout limpa a sessão (`usuarioLogado = null`)
-- [ ] Atributos continuam `private`, com acesso por métodos
-- [ ] README atualizado com as alterações feitas
-
----
-
-## Autor
-
-Desenvolvido por **arturhenrique-dev** como trabalho de Programação Orientada a Objetos em Java.pattern matching com `instanceof` em `ContaPlanejamento`).
+| ID | Classe | Observação | Prioridade |
+|----|--------|------------|------------|
+| S01 | `Usuario` | A senha é guardada em texto simples e `getSenha()` é público; o ideal é guardar um *hash* (SHA-256 com *salt* ou BCrypt) e não expor a senha | Alta |
+| S02 | `Sistema` | As credenciais e o código de acesso do administrador padrão estão escritos diretamente no construtor | Alta |
+| S03 | `Sistema` | `exibirMenuUsuarioComum()` e `exibirMenuAdministrador()` repetem quase todo o código; pode unificar-se num único menu com as opções extra para administradores | Média |
+| S04 | `Sistema` | `confirmarLancamento()` procura o lançamento e chama `confirmar()` diretamente, em vez de usar `conta.confirmarLancamento(codigo)` como as outras operações; `buscarLancamentoPorCodigo()` duplica `conta.buscarPorCodigo()` | Média |
+| S05 | `Sistema` | O limite de orçamento é fixo (`LIMITE_PADRAO`) e não pode ser escolhido no cadastro | Baixa |
+| S06 | `Usuario` | Não há validação do formato do e-mail | Baixa |
+| S07 | `Sistema` | `lerCodigo()` usa `-1` como valor de erro; devolver `Optional<Integer>` seria mais claro | Baixa |
+| S08 | `Sistema` | `listarLancamentos()` mostra o valor base, sem a taxa adicional das despesas | Baixa |
+| S09 | Projeto | Os dados ficam apenas em memória e perdem-se ao encerrar o programa | Média |
